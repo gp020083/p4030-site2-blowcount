@@ -100,6 +100,7 @@ export interface PcReferenceBundle {
 
 export interface CmtReferenceBundle {
   ok: boolean;
+  source?: 'live' | 'pc_snapshot';
   syncedAt: string;
   pilesCount: number;
   materialsCount: number;

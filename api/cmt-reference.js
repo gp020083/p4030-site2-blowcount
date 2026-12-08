@@ -1,6 +1,7 @@
 import { get } from '@vercel/blob';
 
 const PC_REF_BLOB = 'blowcount/pc-reference.json';
+const CMT_SNAP_BLOB = 'blowcount/cmt-snapshot.json';
 
 function normSite2PileNo(raw) {
   return String(raw || '')
@@ -41,6 +42,125 @@ async function readBlobJson(pathname) {
   }
 }
 
+function isConfiguredEnv(val) {
+  const s = String(val || '').trim();
+  return Boolean(s) && s !== '[SENSITIVE]';
+}
+
+async function fetchLiveCmt() {
+  const baseUrl = (process.env.CMT_BASE_URL || '').replace(/\/+$/, '');
+  const apiKey = process.env.CMT_API_KEY || '';
+  const email = process.env.CMT_EMAIL || '';
+  const password = process.env.CMT_PASSWORD || '';
+
+  if (![baseUrl, apiKey, email, password].every(isConfiguredEnv)) {
+    return null;
+  }
+
+  const authRes = await fetch(
+    `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(apiKey)}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password, returnSecureToken: true }),
+    }
+  );
+  if (!authRes.ok) {
+    throw new Error(`Auth failed (${authRes.status})`);
+  }
+  const authJson = await authRes.json();
+  const idToken = authJson.idToken;
+  if (!idToken) {
+    throw new Error('Missing idToken');
+  }
+
+  const [pilesRes, materialsRes] = await Promise.all([
+    fetch(`${baseUrl}/api/piles`, { headers: { Authorization: `Bearer ${idToken}` } }),
+    fetch(`${baseUrl}/api/materials`, { headers: { Authorization: `Bearer ${idToken}` } }),
+  ]);
+
+  if (!pilesRes.ok) {
+    throw new Error(`CMT piles failed (${pilesRes.status})`);
+  }
+
+  const pilesRaw = await pilesRes.json();
+  const pilesArr = Array.isArray(pilesRaw)
+    ? pilesRaw
+    : Array.isArray(pilesRaw?.piles)
+      ? pilesRaw.piles
+      : Array.isArray(pilesRaw?.data)
+        ? pilesRaw.data
+        : [];
+
+  const piles = {};
+  for (const p of pilesArr) {
+    if (!isSite2Pile(p) || isPipePile(p)) continue;
+    const pileNo = normSite2PileNo(p.pileNo);
+    if (!pileNo) continue;
+
+    const segments = [];
+    for (let idx = 1; idx <= 6; idx++) {
+      const pref = `seg${idx}_`;
+      const serial = String(p[`${pref}serialNo`] || '').trim().toUpperCase();
+      const length = p[`${pref}length`] != null ? Number(p[`${pref}length`]) : null;
+      const drivingDate = extractDateStr(p[`${pref}drivingDate`]);
+      if (serial || (Number.isFinite(length) && length > 0)) {
+        segments.push({
+          idx,
+          serial,
+          length: Number.isFinite(length) ? length : null,
+          drivingDate,
+        });
+      }
+    }
+
+    piles[pileNo] = {
+      pileNo,
+      block: String(p.block || '').trim(),
+      status: String(p.status || '').trim(),
+      preBoringRequired: String(p.preBoringRequired || '').trim(),
+      asBuiltPreBoreDepth: p.asBuiltPreBoreDepth != null ? Number(p.asBuiltPreBoreDepth) : null,
+      currentDrivingDepth: p.currentDrivingDepth != null ? Number(p.currentDrivingDepth) : null,
+      asBuiltPileLength: p.asBuiltPileLength != null ? Number(p.asBuiltPileLength) : null,
+      commencementDate: extractDateStr(p.commencementDate),
+      segments,
+    };
+  }
+
+  const materials = {};
+  if (materialsRes.ok) {
+    const matsRaw = await materialsRes.json();
+    const matsArr = Array.isArray(matsRaw)
+      ? matsRaw
+      : Array.isArray(matsRaw?.materials)
+        ? matsRaw.materials
+        : Array.isArray(matsRaw?.data)
+          ? matsRaw.data
+          : [];
+
+    for (const m of matsArr) {
+      if (!m || typeof m !== 'object') continue;
+      const serial = String(m.controlSerialNo || m.serialNo || m.serial || '')
+        .trim()
+        .toUpperCase();
+      if (!serial) continue;
+      const length = Number(m.segmentLength);
+      materials[serial] = {
+        length: Number.isFinite(length) ? length : null,
+        status: String(m.status || '').trim(),
+        usedPile: String(m.usedInPile || m.pileNo || m.assignedPile || '').trim().toUpperCase(),
+      };
+    }
+  }
+
+  return {
+    source: 'live',
+    syncedAt: new Date().toISOString(),
+    piles,
+    materials,
+  };
+}
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store, max-age=0');
 
@@ -49,134 +169,47 @@ export default async function handler(req, res) {
     return;
   }
 
-  const baseUrl = (process.env.CMT_BASE_URL || '').replace(/\/+$/, '');
-  const apiKey = process.env.CMT_API_KEY || '';
-  const email = process.env.CMT_EMAIL || '';
-  const password = process.env.CMT_PASSWORD || '';
+  const pcRefPromise = readBlobJson(PC_REF_BLOB);
 
-  if (!baseUrl || !apiKey || !email || !password) {
-    res.status(500).json({ ok: false, error: 'Missing CMT environment variables' });
+  let liveError = '';
+  try {
+    const liveData = await fetchLiveCmt();
+    if (liveData) {
+      const pcRef = await pcRefPromise;
+      res.status(200).json({
+        ok: true,
+        source: liveData.source,
+        syncedAt: liveData.syncedAt,
+        pilesCount: Object.keys(liveData.piles).length,
+        materialsCount: Object.keys(liveData.materials).length,
+        piles: liveData.piles,
+        materials: liveData.materials,
+        pcReference: pcRef || null,
+      });
+      return;
+    }
+  } catch (err) {
+    liveError = err instanceof Error ? err.message : 'Live CMT fetch failed';
+  }
+
+  // Fallback to PC-synced snapshot in Vercel Blob
+  const [snap, pcRef] = await Promise.all([readBlobJson(CMT_SNAP_BLOB), pcRefPromise]);
+  if (snap && snap.piles && snap.materials) {
+    res.status(200).json({
+      ok: true,
+      source: 'pc_snapshot',
+      syncedAt: snap.syncedAt || new Date().toISOString(),
+      pilesCount: Object.keys(snap.piles).length,
+      materialsCount: Object.keys(snap.materials).length,
+      piles: snap.piles,
+      materials: snap.materials,
+      pcReference: pcRef || null,
+    });
     return;
   }
 
-  try {
-    const authRes = await fetch(
-      `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password, returnSecureToken: true }),
-      }
-    );
-
-    if (!authRes.ok) {
-      const errText = await authRes.text();
-      res.status(502).json({ ok: false, error: `Auth failed (${authRes.status}): ${errText.slice(0, 180)}` });
-      return;
-    }
-
-    const authJson = await authRes.json();
-    const idToken = authJson.idToken;
-    if (!idToken) {
-      res.status(502).json({ ok: false, error: 'Missing idToken from Firebase auth' });
-      return;
-    }
-
-    const [pilesRes, materialsRes, pcRef] = await Promise.all([
-      fetch(`${baseUrl}/api/piles`, { headers: { Authorization: `Bearer ${idToken}` } }),
-      fetch(`${baseUrl}/api/materials`, { headers: { Authorization: `Bearer ${idToken}` } }),
-      readBlobJson(PC_REF_BLOB),
-    ]);
-
-    if (!pilesRes.ok) {
-      const errText = await pilesRes.text();
-      res.status(502).json({ ok: false, error: `CMT piles failed (${pilesRes.status}): ${errText.slice(0, 180)}` });
-      return;
-    }
-
-    const pilesRaw = await pilesRes.json();
-    const pilesArr = Array.isArray(pilesRaw)
-      ? pilesRaw
-      : Array.isArray(pilesRaw?.piles)
-        ? pilesRaw.piles
-        : Array.isArray(pilesRaw?.data)
-          ? pilesRaw.data
-          : [];
-
-    const piles = {};
-    for (const p of pilesArr) {
-      if (!isSite2Pile(p) || isPipePile(p)) continue;
-      const pileNo = normSite2PileNo(p.pileNo);
-      if (!pileNo) continue;
-
-      const segments = [];
-      for (let idx = 1; idx <= 6; idx++) {
-        const pref = `seg${idx}_`;
-        const serial = String(p[`${pref}serialNo`] || '').trim().toUpperCase();
-        const length = p[`${pref}length`] != null ? Number(p[`${pref}length`]) : null;
-        const drivingDate = extractDateStr(p[`${pref}drivingDate`]);
-        if (serial || (Number.isFinite(length) && length > 0)) {
-          segments.push({
-            idx,
-            serial,
-            length: Number.isFinite(length) ? length : null,
-            drivingDate,
-          });
-        }
-      }
-
-      piles[pileNo] = {
-        pileNo,
-        block: String(p.block || '').trim(),
-        status: String(p.status || '').trim(),
-        preBoringRequired: String(p.preBoringRequired || '').trim(),
-        asBuiltPreBoreDepth: p.asBuiltPreBoreDepth != null ? Number(p.asBuiltPreBoreDepth) : null,
-        currentDrivingDepth: p.currentDrivingDepth != null ? Number(p.currentDrivingDepth) : null,
-        asBuiltPileLength: p.asBuiltPileLength != null ? Number(p.asBuiltPileLength) : null,
-        commencementDate: extractDateStr(p.commencementDate),
-        segments,
-      };
-    }
-
-    const materials = {};
-    if (materialsRes.ok) {
-      const matsRaw = await materialsRes.json();
-      const matsArr = Array.isArray(matsRaw)
-        ? matsRaw
-        : Array.isArray(matsRaw?.materials)
-          ? matsRaw.materials
-          : Array.isArray(matsRaw?.data)
-            ? matsRaw.data
-            : [];
-
-      for (const m of matsArr) {
-        if (!m || typeof m !== 'object') continue;
-        const serial = String(m.controlSerialNo || m.serialNo || m.serial || '')
-          .trim()
-          .toUpperCase();
-        if (!serial) continue;
-        const length = Number(m.segmentLength);
-        materials[serial] = {
-          length: Number.isFinite(length) ? length : null,
-          status: String(m.status || '').trim(),
-          usedPile: String(m.usedInPile || m.pileNo || m.assignedPile || '').trim().toUpperCase(),
-        };
-      }
-    }
-
-    res.status(200).json({
-      ok: true,
-      syncedAt: new Date().toISOString(),
-      pilesCount: Object.keys(piles).length,
-      materialsCount: Object.keys(materials).length,
-      piles,
-      materials,
-      pcReference: pcRef || null,
-    });
-  } catch (err) {
-    res.status(500).json({
-      ok: false,
-      error: err instanceof Error ? err.message : 'Unexpected CMT reference error',
-    });
-  }
+  res.status(503).json({
+    ok: false,
+    error: liveError || 'CMT live credentials not configured and PC snapshot not yet uploaded',
+  });
 }

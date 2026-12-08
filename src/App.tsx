@@ -202,7 +202,8 @@ export default function App() {
       setCmtRef(cmt);
       saveCmtCache(cmt);
       setCloudIndex(idx);
-      if (!silent) showToast(`已更新 206.237.3.196：${cmt.pilesCount} 支樁 · ${cmt.materialsCount} 條工字`);
+      const srcLabel = cmt.source === 'pc_snapshot' ? '系統快照' : '206.237.3.196 即時';
+      if (!silent) showToast(`已更新${srcLabel}：${cmt.pilesCount} 支樁 · ${cmt.materialsCount} 條工字`);
     } catch {
       if (!silent) showToast('無法連線更新系統參考，將沿用本地快取');
     }

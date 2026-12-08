@@ -1,6 +1,7 @@
 import { get, put } from '@vercel/blob';
 
 const PC_REF_BLOB = 'blowcount/pc-reference.json';
+const CMT_SNAP_BLOB = 'blowcount/cmt-snapshot.json';
 
 async function readBlobJson(pathname) {
   try {
@@ -22,10 +23,13 @@ export default async function handler(req, res) {
     return;
   }
 
+  const target = String(req.query?.target || 'pc').toLowerCase();
+  const blobPath = target === 'cmt' ? CMT_SNAP_BLOB : PC_REF_BLOB;
+
   try {
     if (req.method === 'GET') {
-      const data = await readBlobJson(PC_REF_BLOB);
-      res.status(200).json({ ok: true, data: data || null });
+      const data = await readBlobJson(blobPath);
+      res.status(200).json({ ok: true, target, data: data || null });
       return;
     }
 
@@ -40,6 +44,30 @@ export default async function handler(req, res) {
       const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
       if (!body || typeof body !== 'object') {
         res.status(400).json({ ok: false, error: 'Invalid JSON payload' });
+        return;
+      }
+
+      if (target === 'cmt') {
+        const payload = {
+          syncedAt: body.syncedAt || new Date().toISOString(),
+          sourceMode: String(body.sourceMode || 'pc_snapshot'),
+          piles: body.piles && typeof body.piles === 'object' ? body.piles : {},
+          materials: body.materials && typeof body.materials === 'object' ? body.materials : {},
+        };
+
+        await put(CMT_SNAP_BLOB, JSON.stringify(payload), {
+          access: 'private',
+          contentType: 'application/json',
+          allowOverwrite: true,
+          addRandomSuffix: false,
+        });
+
+        res.status(200).json({
+          ok: true,
+          target: 'cmt',
+          pilesCount: Object.keys(payload.piles).length,
+          materialsCount: Object.keys(payload.materials).length,
+        });
         return;
       }
 
@@ -59,6 +87,7 @@ export default async function handler(req, res) {
 
       res.status(200).json({
         ok: true,
+        target: 'pc',
         summaryCount: Object.keys(payload.summaryByPile).length,
         archivedCount: Object.keys(payload.archivedByPile).length,
       });

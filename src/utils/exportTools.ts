@@ -1,6 +1,21 @@
 import { jsPDF } from 'jspdf';
 import { ALL_DEPTHS, DepthRow, PileRecord } from '../types';
-import { getRowStats } from './storage';
+import { getEffectiveDepthNum, getEffectiveDepthText, getRowStats } from './storage';
+
+function getSortedActiveRows(record: PileRecord): Array<{ slotKey: string; row: DepthRow; depthText: string; depthNum: number }> {
+  return Object.entries(record.rows || {})
+    .filter(([, r]) => Boolean(r && (r.blows > 0 || r.mode === 'vibratory' || r.mode === 'prebore' || r.date)))
+    .map(([slotKey, row]) => {
+      const depthText = getEffectiveDepthText(row, slotKey);
+      return {
+        slotKey,
+        row,
+        depthText,
+        depthNum: getEffectiveDepthNum(row, slotKey),
+      };
+    })
+    .sort((a, b) => a.depthNum - b.depthNum);
+}
 
 function formatDmy(iso: string): string {
   if (!iso) return '';
@@ -212,14 +227,17 @@ export async function exportFormH04Pdf(record: PileRecord): Promise<string> {
 
     for (let r = 0; r < 44; r++) {
       const ry = tableTop + headerH + r * rowH;
-      const depthStr = ALL_DEPTHS[startIdx + r];
+      const defaultDepth = ALL_DEPTHS[startIdx + r];
       const rowData = getRow(startIdx + r);
+      const depthStr = getEffectiveDepthText(rowData, defaultDepth);
+      const isCustomDepth = Boolean(rowData?.depth?.trim() && rowData.depth.trim() !== defaultDepth);
       const prevData = r > 0 ? getRow(startIdx + r - 1) : undefined;
 
       // Depth text
-      doc.setFont('times', 'normal');
+      doc.setFont('times', isCustomDepth ? 'bold' : 'normal');
       doc.setFontSize(6.8);
       doc.text(depthStr, bx + subW[0] / 2, ry + 3.5, { align: 'center' });
+      doc.setFont('times', 'normal');
 
       // Date change marker on left margin (for block 0) or compact note
       if (rowData?.date && (!prevData || prevData.date !== rowData.date)) {
@@ -359,10 +377,8 @@ export async function exportFormH04Pdf(record: PileRecord): Promise<string> {
 }
 
 export function buildProgressText(record: PileRecord): string {
-  const activeRows = ALL_DEPTHS.map((d) => record.rows[d]).filter(
-    (r): r is DepthRow => Boolean(r && (r.blows > 0 || r.mode === 'vibratory' || r.date)),
-  );
-  if (!activeRows.length) {
+  const activeItems = getSortedActiveRows(record);
+  if (!activeItems.length) {
     return `S2-${record.pileNo}\n暫無打樁記錄`;
   }
 
@@ -376,9 +392,10 @@ export function buildProgressText(record: PileRecord): string {
     blows: number;
   }> = [];
 
-  for (const r of activeRows) {
+  for (const item of activeItems) {
+    const r = item.row;
     const day = r.date || '未填日期';
-    const dNum = parseFloat(r.depth);
+    const dNum = item.depthNum;
     const last = sessions[sessions.length - 1];
     if (!last || last.day !== day || last.plant !== r.plant) {
       sessions.push({
@@ -425,13 +442,12 @@ export function buildTableText(record: PileRecord, hideTime: boolean): string {
   out += '----------------------------------------------------\n';
 
   let count = 0;
-  for (const d of ALL_DEPTHS) {
-    const r = record.rows[d];
-    if (!r) continue;
-    if (!r.blows && r.mode === 'hammer' && !r.date) continue;
+  const activeItems = getSortedActiveRows(record);
+  for (const item of activeItems) {
+    const r = item.row;
     const dt = hideTime ? r.date : `${r.date} ${r.time}`.trim();
     const blowsLabel = r.mode === 'vibratory' ? 'VIB' : String(r.blows);
-    out += `${dt.padEnd(16)} ${r.plant.padEnd(18)} ${r.drop.padEnd(6)} ${(d + 'm').padEnd(7)} ${blowsLabel}\n`;
+    out += `${dt.padEnd(16)} ${r.plant.padEnd(18)} ${r.drop.padEnd(6)} ${(item.depthText + 'm').padEnd(7)} ${blowsLabel}\n`;
     count++;
   }
   if (!count) out += '暫無數據\n';
@@ -452,11 +468,9 @@ export function downloadJsonBackup(record: PileRecord): void {
 
 export function downloadCsvBackup(record: PileRecord): void {
   const lines = ['Depth,Mode,Date,Time,Plant,Drop,Blows'];
-  for (const d of ALL_DEPTHS) {
-    const r = record.rows[d];
-    if (!r) continue;
-    if (!r.blows && r.mode === 'hammer' && !r.date) continue;
-    lines.push([d, r.mode, r.date, r.time, `"${r.plant}"`, r.drop, String(r.blows)].join(','));
+  for (const item of getSortedActiveRows(record)) {
+    const r = item.row;
+    lines.push([item.depthText, r.mode, r.date, r.time, `"${r.plant}"`, r.drop, String(r.blows)].join(','));
   }
   const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
   const url = URL.createObjectURL(blob);

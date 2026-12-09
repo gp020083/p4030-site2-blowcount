@@ -33,6 +33,7 @@ import {
   createBlankPileRecord,
   createEmptyRow,
   enrichRecordWithReference,
+  getEffectiveDepthText,
   getNowDateAndTime,
   getRowStats,
   loadActivePileNo,
@@ -346,7 +347,37 @@ export default function App() {
     const evt = popLastEvent();
     if (!evt) return;
     adjustRowBlows(evt.depth, -1);
-    showToast(`已復原 ${evt.depth}m 誤觸 1 錘`);
+    const label = getEffectiveDepthText(record.rows[evt.depth], evt.depth);
+    showToast(`已復原 ${label}m 誤觸 1 錘`);
+  };
+
+  // Update custom depth value (e.g. non-0.5m increments like 27.3m) on a slot
+  const updateRowDepth = (slotKey: string, rawVal: string) => {
+    const cleaned = rawVal.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1');
+    updateRecord((prev) => {
+      const rows = { ...prev.rows };
+      const cur = rows[slotKey] || createEmptyRow(slotKey, machines[1] || machines[0] || 'PR06 / HH-05A', '0.5m');
+      rows[slotKey] = { ...cur, depth: cleaned };
+      return { ...prev, rows };
+    });
+  };
+
+  const normalizeRowDepth = (slotKey: string) => {
+    updateRecord((prev) => {
+      const cur = prev.rows[slotKey];
+      if (!cur) return prev;
+      const trimmed = (cur.depth || '').trim().replace(/\.$/, '');
+      const n = parseFloat(trimmed);
+      const nextDepth = trimmed && Number.isFinite(n) && n > 0 ? trimmed : slotKey;
+      if (nextDepth === cur.depth) return prev;
+      return {
+        ...prev,
+        rows: {
+          ...prev.rows,
+          [slotKey]: { ...cur, depth: nextDepth },
+        },
+      };
+    });
   };
 
   // Propagate plant or drop downward through consecutive hammer rows
@@ -533,6 +564,7 @@ export default function App() {
   const glNum = parseFloat(record.groundLevel);
   const armedRow = armedDepth ? record.rows[armedDepth] : undefined;
   const armedBlows = armedRow?.blows || 0;
+  const armedDepthLabel = armedDepth ? getEffectiveDepthText(armedRow, armedDepth) : '';
 
   const surfaceCls = isDark ? 'bg-slate-900 border-slate-700 text-slate-100' : 'bg-white border-slate-300 text-slate-900';
   const mutedCls = isDark ? 'text-slate-400' : 'text-slate-600';
@@ -558,32 +590,30 @@ export default function App() {
           isDark ? 'bg-slate-900/95 border-slate-700' : 'bg-white/95 border-slate-300'
         } backdrop-blur-xs`}
       >
-        <div className="max-w-2xl mx-auto flex items-center justify-between gap-2">
+        <div className="max-w-2xl mx-auto flex items-center justify-between gap-1.5">
           <button
             onClick={() => setPickerOpen(true)}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-blue-700 text-white font-extrabold text-base shadow-xs active:scale-95"
+            className="flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-blue-700 text-white font-extrabold text-sm whitespace-nowrap shrink-0 shadow-xs active:scale-95"
           >
-            <Layers className="w-4 h-4" />
+            <Layers className="w-4 h-4 shrink-0" />
             <span className="tabular-nums">S2-{record.pileNo}</span>
-            <ChevronDown className="w-4 h-4 opacity-80" />
+            <ChevronDown className="w-3.5 h-3.5 opacity-80 shrink-0" />
           </button>
 
-          <div className="flex items-center gap-3 text-right">
-            <div>
-              <div className={`text-xs font-bold ${mutedCls}`}>總樁長 / 已錄深度</div>
-              <div className="text-base font-extrabold tabular-nums">
-                {totalSectionLength.toFixed(2)}m <span className="text-blue-600">/ {stats.maxDepth.toFixed(1)}m</span>
-              </div>
+          <div className="min-w-0 text-center">
+            <div className={`text-[11px] font-bold whitespace-nowrap ${mutedCls}`}>總樁長 / 已錄</div>
+            <div className="text-sm font-extrabold tabular-nums whitespace-nowrap">
+              {totalSectionLength.toFixed(2)}m <span className="text-blue-600">/ {stats.maxDepth.toFixed(1)}m</span>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1 shrink-0">
             <button
               onClick={() => {
                 void flushDirtyQueue();
                 void refreshReferences(false);
               }}
-              className={`px-2 py-1.5 rounded-lg border text-xs font-bold flex items-center gap-1 ${
+              className={`px-2 py-1.5 rounded-lg border text-xs font-bold flex items-center gap-1 whitespace-nowrap ${
                 syncState === 'offline' || syncState === 'error'
                   ? 'border-amber-500/50 text-amber-600 bg-amber-500/10'
                   : 'border-emerald-600/40 text-emerald-700 bg-emerald-500/10'
@@ -591,11 +621,11 @@ export default function App() {
               title="立即雙向同步"
             >
               {syncState === 'offline' ? (
-                <CloudOff className="w-3.5 h-3.5" />
+                <CloudOff className="w-3.5 h-3.5 shrink-0" />
               ) : syncState === 'syncing' ? (
-                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />
               ) : (
-                <Cloud className="w-3.5 h-3.5" />
+                <Cloud className="w-3.5 h-3.5 shrink-0" />
               )}
               <span className="tabular-nums">{dirtyCount > 0 ? `待傳 ${dirtyCount}` : '已同步'}</span>
             </button>
@@ -982,12 +1012,13 @@ export default function App() {
           </div>
         </div>
 
-        {/* Mobile 2-line Blow Count Rows */}
+        {/* Mobile Stacked Big-Cell Blow Count Rows */}
         <div className="space-y-2.5">
           {visibleDepths.map((d) => {
             const row = record.rows[d] || createEmptyRow(d, machines[1] || machines[0] || 'PR06 / HH-05A', '0.5m');
             const isArmed = armedDepth === d;
             const isVib = row.mode === 'vibratory';
+            const isCustomDepth = Boolean(row.depth.trim() && row.depth.trim() !== d);
 
             return (
               <div
@@ -996,7 +1027,7 @@ export default function App() {
                   rowRefs.current[d] = el;
                 }}
                 onClick={() => setArmedDepth(d)}
-                className={`rounded-2xl border px-3.5 py-3 transition-all ${
+                className={`rounded-2xl border px-3.5 py-3 space-y-2.5 transition-all ${
                   isArmed
                     ? isDark
                       ? 'bg-amber-950/40 border-amber-500 ring-2 ring-amber-500'
@@ -1008,81 +1039,49 @@ export default function App() {
                       : surfaceCls
                 }`}
               >
-                <div className="flex items-center gap-2.5">
-                  {/* Depth badge */}
-                  <div className="w-16 shrink-0">
-                    <div className={`text-xl font-extrabold tabular-nums leading-tight ${isArmed ? 'text-red-600' : ''}`}>
-                      {d}m
-                    </div>
-                    <div className={`text-xs font-bold mt-0.5 ${isArmed ? 'text-amber-600' : mutedCls}`}>
-                      {isArmed ? '鎖定中' : isVib ? '震樁' : '打擊'}
-                    </div>
-                  </div>
-
-                  {/* Center controls */}
-                  <div className="flex-1 min-w-0 space-y-2" onClick={(e) => e.stopPropagation()}>
-                    {isVib ? (
-                      <div className="flex items-center justify-between gap-2 py-1">
-                        <span className="text-sm font-bold text-indigo-700 truncate">
-                          {row.plant} · By Vibratory Hammer
-                        </span>
-                        <button
-                          onClick={() => updateRowField(d, 'mode', 'hammer', false)}
-                          className="text-xs font-bold px-2.5 py-1 rounded-lg bg-indigo-600/15 text-indigo-700 shrink-0"
-                        >
-                          轉回錘擊
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="flex items-center gap-2">
-                        <select
-                          value={row.plant}
-                          onChange={(e) => updateRowField(d, 'plant', e.target.value, true)}
-                          className={`flex-1 min-w-0 px-2 py-2 rounded-xl border text-sm font-bold ${inputCls}`}
-                        >
-                          {!machines.includes(row.plant) && <option value={row.plant}>{row.plant}</option>}
-                          {machines.map((m) => (
-                            <option key={m} value={m}>
-                              {m}
-                            </option>
-                          ))}
-                        </select>
-                        <select
-                          value={row.drop}
-                          onChange={(e) => updateRowField(d, 'drop', e.target.value, true)}
-                          className={`w-[5.25rem] shrink-0 px-2 py-2 rounded-xl border text-sm font-bold tabular-nums ${inputCls}`}
-                        >
-                          {DROP_HEIGHTS.map((dh) => (
-                            <option key={dh} value={dh}>
-                              {dh}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    )}
-
-                    <div className="flex items-center gap-2">
+                {/* Row 1: Editable Depth (m) + Status + Big Blow Count Box */}
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0" onClick={(e) => e.stopPropagation()}>
+                    <div className="flex items-center gap-1">
                       <input
-                        type="date"
-                        value={row.date}
-                        onChange={(e) => updateRowField(d, 'date', e.target.value)}
-                        className={`flex-1 min-w-0 px-2 py-1.5 rounded-lg border text-xs font-bold ${inputCls}`}
+                        type="text"
+                        inputMode="decimal"
+                        aria-label={`深度 ${d}m`}
+                        value={row.depth}
+                        onFocus={() => setArmedDepth(d)}
+                        onChange={(e) => updateRowDepth(d, e.target.value)}
+                        onBlur={() => normalizeRowDepth(d)}
+                        className={`w-20 h-11 text-center rounded-xl border-2 text-xl font-extrabold tabular-nums ${
+                          isCustomDepth
+                            ? 'border-blue-500 text-blue-600 bg-white'
+                            : isArmed
+                              ? 'border-amber-500 bg-white text-red-600'
+                              : inputCls
+                        }`}
                       />
-                      {!hideTime && (
-                        <input
-                          type="time"
-                          value={row.time}
-                          onChange={(e) => updateRowField(d, 'time', e.target.value)}
-                          className={`w-24 shrink-0 px-2 py-1.5 rounded-lg border text-xs font-bold ${inputCls}`}
-                        />
+                      <span className={`text-lg font-extrabold ${isArmed ? 'text-red-600' : ''}`}>m</span>
+                    </div>
+
+                    <div className="flex flex-col leading-tight">
+                      <span className={`text-sm font-extrabold ${isArmed ? 'text-amber-600' : isVib ? 'text-indigo-600' : mutedCls}`}>
+                        {isArmed ? '鎖定中' : isVib ? '震樁' : '打擊'}
+                      </span>
+                      {isCustomDepth && (
+                        <button
+                          type="button"
+                          onClick={() => updateRowDepth(d, d)}
+                          className="text-left text-xs font-bold text-blue-600 underline"
+                        >
+                          原 {d}m · 還原
+                        </button>
                       )}
                     </div>
                   </div>
 
                   {/* Right blow count input */}
-                  <div className="w-20 shrink-0 flex items-center justify-end" onClick={(e) => e.stopPropagation()}>
+                  <div className="shrink-0 flex items-center justify-end" onClick={(e) => e.stopPropagation()}>
                     {isVib ? (
-                      <span className="px-3 py-2 rounded-xl bg-indigo-600 text-white text-sm font-extrabold">
+                      <span className="px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-base font-extrabold">
                         VIB
                       </span>
                     ) : (
@@ -1095,11 +1094,72 @@ export default function App() {
                           const v = parseInt(e.target.value, 10);
                           adjustRowBlows(d, 0, Number.isFinite(v) ? v : 0);
                         }}
-                        className={`w-20 h-14 text-center rounded-xl border-2 text-2xl font-extrabold tabular-nums ${
+                        className={`w-28 h-12 text-center rounded-xl border-2 text-2xl font-extrabold tabular-nums ${
                           isArmed
                             ? 'border-red-500 bg-white text-slate-900'
                             : inputCls
                         }`}
+                      />
+                    )}
+                  </div>
+                </div>
+
+                {/* Row 2: Full-width Plant + Drop Height (never squeezed or clipped) */}
+                <div className="space-y-2" onClick={(e) => e.stopPropagation()}>
+                  {isVib ? (
+                    <div className="flex items-center justify-between gap-2 px-1 py-1">
+                      <span className="text-sm font-bold text-indigo-700 truncate">
+                        {row.plant} · By Vibratory Hammer
+                      </span>
+                      <button
+                        onClick={() => updateRowField(d, 'mode', 'hammer', false)}
+                        className="text-xs font-bold px-3 py-1.5 rounded-lg bg-indigo-600/15 text-indigo-700 shrink-0"
+                      >
+                        轉回錘擊
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <select
+                        value={row.plant}
+                        onChange={(e) => updateRowField(d, 'plant', e.target.value, true)}
+                        className={`flex-1 min-w-0 h-11 px-3 rounded-xl border text-base font-bold ${inputCls}`}
+                      >
+                        {!machines.includes(row.plant) && <option value={row.plant}>{row.plant}</option>}
+                        {machines.map((m) => (
+                          <option key={m} value={m}>
+                            {m}
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        value={row.drop}
+                        onChange={(e) => updateRowField(d, 'drop', e.target.value, true)}
+                        className={`w-24 shrink-0 h-11 px-2.5 rounded-xl border text-base font-bold tabular-nums ${inputCls}`}
+                      >
+                        {DROP_HEIGHTS.map((dh) => (
+                          <option key={dh} value={dh}>
+                            {dh}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
+                  {/* Row 3: Full-width Date & Time */}
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="date"
+                      value={row.date}
+                      onChange={(e) => updateRowField(d, 'date', e.target.value)}
+                      className={`flex-1 min-w-0 h-10 px-3 rounded-xl border text-sm font-bold ${inputCls}`}
+                    />
+                    {!hideTime && (
+                      <input
+                        type="time"
+                        value={row.time}
+                        onChange={(e) => updateRowField(d, 'time', e.target.value)}
+                        className={`w-32 shrink-0 h-10 px-2.5 rounded-xl border text-sm font-bold ${inputCls}`}
                       />
                     )}
                   </div>
@@ -1224,7 +1284,7 @@ export default function App() {
           <div className="w-22 shrink-0 text-white">
             <div className="text-xs text-slate-400 font-bold">鎖定深度</div>
             <div className="text-xl font-extrabold text-amber-400 tabular-nums leading-tight">
-              {armedDepth ? `${armedDepth}m` : '未選'}
+              {armedDepthLabel ? `${armedDepthLabel}m` : '未選'}
             </div>
             <div className="text-sm font-bold text-emerald-400 tabular-nums">{armedBlows} 錘</div>
           </div>

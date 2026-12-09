@@ -1,5 +1,4 @@
 import {
-  ALL_DEPTHS,
   CmtPileRef,
   CmtReferenceBundle,
   DEFAULT_MACHINES,
@@ -253,6 +252,16 @@ export function saveDeviceLabel(label: string): void {
   localStorage.setItem(KEYS.DEVICE_LABEL, label);
 }
 
+export function getEffectiveDepthText(row: DepthRow | undefined, slotKey: string): string {
+  const raw = (row?.depth ?? '').trim();
+  return raw || slotKey;
+}
+
+export function getEffectiveDepthNum(row: DepthRow | undefined, slotKey: string): number {
+  const n = parseFloat(getEffectiveDepthText(row, slotKey));
+  return Number.isFinite(n) ? n : parseFloat(slotKey) || 0;
+}
+
 export function getRowStats(record: PileRecord): {
   maxDepth: number;
   totalBlows: number;
@@ -264,12 +273,11 @@ export function getRowStats(record: PileRecord): {
   let earliestDate = record.commencementDate || '';
   let latestDate = record.completionDate || '';
 
-  for (const d of ALL_DEPTHS) {
-    const r = record.rows[d];
+  for (const [slotKey, r] of Object.entries(record.rows || {})) {
     if (!r) continue;
     const active = r.blows > 0 || r.mode === 'vibratory' || r.mode === 'prebore' || Boolean(r.date);
     if (!active) continue;
-    const num = parseFloat(d);
+    const num = getEffectiveDepthNum(r, slotKey);
     if (num > maxDepth) maxDepth = num;
     totalBlows += r.blows || 0;
     if (r.date) {

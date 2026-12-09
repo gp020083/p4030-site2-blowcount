@@ -120,6 +120,7 @@ export interface CloudPileIndexItem {
   sectionsCount: number;
   hasSetMemo: boolean;
   deviceLabel?: string;
+  activeDates?: string[];
 }
 
 export const DEFAULT_MACHINES = [

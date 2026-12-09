@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  Calendar,
   ChevronDown,
   ChevronUp,
   Cloud,
@@ -130,6 +131,7 @@ export default function App() {
   const [cooldownMs, setCooldownMs] = useState(400);
 
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerMode, setPickerMode] = useState<'search' | 'date'>('search');
   const [vibOpen, setVibOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState('');
@@ -592,7 +594,10 @@ export default function App() {
       >
         <div className="max-w-2xl mx-auto flex items-center justify-between gap-1.5">
           <button
-            onClick={() => setPickerOpen(true)}
+            onClick={() => {
+              setPickerMode('search');
+              setPickerOpen(true);
+            }}
             className="flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-blue-700 text-white font-extrabold text-sm whitespace-nowrap shrink-0 shadow-xs active:scale-95"
           >
             <Layers className="w-4 h-4 shrink-0" />
@@ -951,10 +956,20 @@ export default function App() {
         </section>
 
         {/* Quick Actions Bar */}
-        <div className="grid grid-cols-4 gap-2">
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            onClick={() => {
+              setPickerMode('date');
+              setPickerOpen(true);
+            }}
+            className="py-3 px-3 rounded-xl bg-sky-700 text-white font-bold text-sm flex items-center justify-center gap-1.5 active:scale-95"
+          >
+            <Calendar className="w-4 h-4" />
+            <span>按日查樁</span>
+          </button>
           <button
             onClick={() => setVibOpen(true)}
-            className="col-span-2 py-3 px-3 rounded-xl bg-indigo-700 text-white font-bold text-sm flex items-center justify-center gap-1.5 active:scale-95"
+            className="py-3 px-3 rounded-xl bg-indigo-700 text-white font-bold text-sm flex items-center justify-center gap-1.5 active:scale-95"
           >
             <Wrench className="w-4 h-4" />
             <span>標記震樁區間</span>
@@ -965,7 +980,7 @@ export default function App() {
               void navigator.clipboard.writeText(txt);
               showToast('已複製 WhatsApp 進度');
             }}
-            className="py-3 px-2 rounded-xl bg-emerald-700 text-white font-bold text-sm flex items-center justify-center gap-1 active:scale-95"
+            className="py-3 px-3 rounded-xl bg-emerald-700 text-white font-bold text-sm flex items-center justify-center gap-1.5 active:scale-95"
           >
             <Copy className="w-4 h-4" />
             <span>複製進度</span>
@@ -975,7 +990,7 @@ export default function App() {
               const name = await exportFormH04Pdf(record);
               showToast(`已匯出 ${name}`);
             }}
-            className="py-3 px-2 rounded-xl bg-blue-700 text-white font-bold text-sm flex items-center justify-center gap-1 active:scale-95"
+            className="py-3 px-3 rounded-xl bg-blue-700 text-white font-bold text-sm flex items-center justify-center gap-1.5 active:scale-95"
           >
             <FileText className="w-4 h-4" />
             <span>H04 PDF</span>
@@ -1330,6 +1345,7 @@ export default function App() {
       {/* Sheets */}
       <PilePickerSheet
         open={pickerOpen}
+        initialMode={pickerMode}
         onClose={() => setPickerOpen(false)}
         currentPileNo={record.pileNo}
         cmtRef={cmtRef}

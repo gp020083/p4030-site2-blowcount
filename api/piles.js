@@ -41,6 +41,10 @@ function summarizeRecord(record) {
   let totalBlows = 0;
   let earliestDate = record?.commencementDate || '';
   let latestDate = record?.completionDate || '';
+  const dateSet = new Set();
+  if (record?.commencementDate) dateSet.add(String(record.commencementDate).slice(0, 10));
+  if (record?.completionDate) dateSet.add(String(record.completionDate).slice(0, 10));
+  if (record?.setMemo?.date) dateSet.add(String(record.setMemo.date).slice(0, 10));
 
   for (const r of rows) {
     if (!r) continue;
@@ -50,6 +54,7 @@ function summarizeRecord(record) {
     if (Number.isFinite(d) && d > maxDepth) maxDepth = d;
     totalBlows += Number(r.blows) || 0;
     if (r.date) {
+      dateSet.add(String(r.date).slice(0, 10));
       if (!earliestDate || r.date < earliestDate) earliestDate = r.date;
       if (!latestDate || r.date > latestDate) latestDate = r.date;
     }
@@ -70,6 +75,7 @@ function summarizeRecord(record) {
     sectionsCount,
     hasSetMemo: Boolean(record?.setMemo?.stage || record?.setMemo?.set10Blows),
     deviceLabel: record.deviceLabel || '',
+    activeDates: Array.from(dateSet).filter((dt) => /^\d{4}-\d{2}-\d{2}$/.test(dt)).sort(),
   };
 }
 

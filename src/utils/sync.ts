@@ -18,6 +18,21 @@ export async function fetchCloudIndex(): Promise<Record<string, CloudPileIndexIt
   return (data.index || {}) as Record<string, CloudPileIndexItem>;
 }
 
+export async function fetchAllCloudPiles(): Promise<{
+  index: Record<string, CloudPileIndexItem>;
+  records: Record<string, PileRecord>;
+}> {
+  const res = await fetch('/api/piles?all=1', { cache: 'no-store' });
+  const data = await res.json();
+  if (!res.ok || !data?.ok) {
+    throw new Error(data?.error || `HTTP ${res.status}`);
+  }
+  return {
+    index: (data.index || {}) as Record<string, CloudPileIndexItem>,
+    records: (data.records || {}) as Record<string, PileRecord>,
+  };
+}
+
 export async function fetchCloudPile(pileNo: string): Promise<PileRecord | null> {
   const res = await fetch(`/api/piles?pile=${encodeURIComponent(pileNo)}`, { cache: 'no-store' });
   const data = await res.json();

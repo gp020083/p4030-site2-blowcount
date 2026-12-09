@@ -588,68 +588,72 @@ export default function App() {
 
       {/* Sticky Top Header */}
       <header
-        className={`sticky top-0 z-30 border-b px-3 py-2.5 shadow-xs ${
+        className={`sticky top-0 z-30 border-b px-3 py-2 shadow-xs ${
           isDark ? 'bg-slate-900/95 border-slate-700' : 'bg-white/95 border-slate-300'
         } backdrop-blur-xs`}
       >
-        <div className="max-w-2xl mx-auto flex items-center justify-between gap-1.5">
-          <button
-            onClick={() => {
-              setPickerMode('search');
-              setPickerOpen(true);
-            }}
-            className="flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-blue-700 text-white font-extrabold text-sm whitespace-nowrap shrink-0 shadow-xs active:scale-95"
-          >
-            <Layers className="w-4 h-4 shrink-0" />
-            <span className="tabular-nums">S2-{record.pileNo}</span>
-            <ChevronDown className="w-3.5 h-3.5 opacity-80 shrink-0" />
-          </button>
+        <div className="max-w-2xl mx-auto space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <button
+              onClick={() => {
+                setPickerMode('search');
+                setPickerOpen(true);
+              }}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-700 text-white font-extrabold text-base whitespace-nowrap shrink-0 shadow-xs active:scale-95"
+            >
+              <Layers className="w-4 h-4 shrink-0" />
+              <span className="tabular-nums">S2-{record.pileNo}</span>
+              <ChevronDown className="w-4 h-4 opacity-80 shrink-0" />
+            </button>
 
-          <div className="min-w-0 text-center">
-            <div className={`text-[11px] font-bold whitespace-nowrap ${mutedCls}`}>總樁長 / 已錄</div>
-            <div className="text-sm font-extrabold tabular-nums whitespace-nowrap">
-              {totalSectionLength.toFixed(2)}m <span className="text-blue-600">/ {stats.maxDepth.toFixed(1)}m</span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                onClick={() => {
+                  void flushDirtyQueue();
+                  void refreshReferences(false);
+                }}
+                className={`px-2.5 py-2 rounded-xl border text-xs font-bold flex items-center gap-1 whitespace-nowrap ${
+                  syncState === 'offline' || syncState === 'error'
+                    ? 'border-amber-500/50 text-amber-600 bg-amber-500/10'
+                    : 'border-emerald-600/40 text-emerald-700 bg-emerald-500/10'
+                }`}
+                title="立即雙向同步"
+              >
+                {syncState === 'offline' ? (
+                  <CloudOff className="w-4 h-4 shrink-0" />
+                ) : syncState === 'syncing' ? (
+                  <RefreshCw className="w-4 h-4 animate-spin shrink-0" />
+                ) : (
+                  <Cloud className="w-4 h-4 shrink-0" />
+                )}
+                <span className="tabular-nums">{dirtyCount > 0 ? `待傳 ${dirtyCount}` : '已同步'}</span>
+              </button>
+
+              <button
+                onClick={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
+                className={`p-2 rounded-xl border ${surfaceCls}`}
+                aria-label="切換日夜間模式"
+              >
+                {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-700" />}
+              </button>
+
+              <button
+                onClick={() => setToolsOpen(true)}
+                className={`p-2 rounded-xl border ${surfaceCls}`}
+                aria-label="工具與匯出"
+              >
+                <Wrench className="w-4 h-4" />
+              </button>
             </div>
           </div>
 
-          <div className="flex items-center gap-1 shrink-0">
-            <button
-              onClick={() => {
-                void flushDirtyQueue();
-                void refreshReferences(false);
-              }}
-              className={`px-2 py-1.5 rounded-lg border text-xs font-bold flex items-center gap-1 whitespace-nowrap ${
-                syncState === 'offline' || syncState === 'error'
-                  ? 'border-amber-500/50 text-amber-600 bg-amber-500/10'
-                  : 'border-emerald-600/40 text-emerald-700 bg-emerald-500/10'
-              }`}
-              title="立即雙向同步"
-            >
-              {syncState === 'offline' ? (
-                <CloudOff className="w-3.5 h-3.5 shrink-0" />
-              ) : syncState === 'syncing' ? (
-                <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />
-              ) : (
-                <Cloud className="w-3.5 h-3.5 shrink-0" />
-              )}
-              <span className="tabular-nums">{dirtyCount > 0 ? `待傳 ${dirtyCount}` : '已同步'}</span>
-            </button>
-
-            <button
-              onClick={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
-              className={`p-2 rounded-lg border ${surfaceCls}`}
-              aria-label="切換日夜間模式"
-            >
-              {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-700" />}
-            </button>
-
-            <button
-              onClick={() => setToolsOpen(true)}
-              className={`p-2 rounded-lg border ${surfaceCls}`}
-              aria-label="工具與匯出"
-            >
-              <Wrench className="w-4 h-4" />
-            </button>
+          <div className={`flex items-center justify-between text-xs font-bold px-0.5 ${mutedCls}`}>
+            <span className="tabular-nums">
+              總樁長 <strong className={isDark ? 'text-white' : 'text-slate-900'}>{totalSectionLength.toFixed(2)}m</strong>
+            </span>
+            <span className="tabular-nums">
+              已錄深度 <strong className="text-blue-600">{stats.maxDepth.toFixed(1)}m</strong> · {stats.totalBlows} 錘
+            </span>
           </div>
         </div>
       </header>
@@ -767,7 +771,7 @@ export default function App() {
               )}
 
               {/* GL / COL / Pile Size / Dates */}
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-[1fr_1fr_1.15fr] gap-2">
                 <div>
                   <label className={`block text-xs font-bold mb-1 ${mutedCls}`}>Ground Level mPD</label>
                   <input
@@ -776,7 +780,7 @@ export default function App() {
                     value={record.groundLevel}
                     onChange={(e) => updateRecord((p) => ({ ...p, groundLevel: e.target.value }))}
                     placeholder="+28.28"
-                    className={`w-full px-2.5 py-2 rounded-lg border text-sm font-bold tabular-nums ${inputCls}`}
+                    className={`w-full px-2 py-2 rounded-lg border text-sm font-bold tabular-nums ${inputCls}`}
                   />
                 </div>
                 <div>
@@ -787,7 +791,7 @@ export default function App() {
                     value={record.cutOffLevel}
                     onChange={(e) => updateRecord((p) => ({ ...p, cutOffLevel: e.target.value }))}
                     placeholder="+26.075"
-                    className={`w-full px-2.5 py-2 rounded-lg border text-sm font-bold tabular-nums ${inputCls}`}
+                    className={`w-full px-2 py-2 rounded-lg border text-sm font-bold tabular-nums ${inputCls}`}
                   />
                 </div>
                 <div>
@@ -795,10 +799,10 @@ export default function App() {
                   <select
                     value={record.pileSize}
                     onChange={(e) => updateRecord((p) => ({ ...p, pileSize: e.target.value }))}
-                    className={`w-full px-2 py-2 rounded-lg border text-sm font-bold ${inputCls}`}
+                    className={`w-full px-1.5 py-2 rounded-lg border text-sm font-bold ${inputCls}`}
                   >
-                    <option value="305x305x223kg/m">223 kg/m</option>
-                    <option value="305x305x180kg/m">180 kg/m</option>
+                    <option value="305x305x223kg/m">223kg/m</option>
+                    <option value="305x305x180kg/m">180kg/m</option>
                   </select>
                 </div>
               </div>
@@ -867,11 +871,11 @@ export default function App() {
         </section>
 
         {/* Audio Auto-Counter Panel (NO Camera Mode) */}
-        <section className={`rounded-2xl border p-3.5 ${isDark ? 'bg-slate-900 border-slate-700' : 'bg-slate-900 border-slate-800 text-slate-100'}`}>
-          <div className="flex items-center justify-between gap-2.5">
+        <section className={`rounded-2xl border p-3.5 space-y-2.5 ${isDark ? 'bg-slate-900 border-slate-700' : 'bg-slate-900 border-slate-800 text-slate-100'}`}>
+          <div className="flex items-center justify-between gap-2">
             <button
               onClick={toggleListening}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-extrabold text-sm transition-all active:scale-95 ${
+              className={`flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-extrabold text-sm transition-all active:scale-95 ${
                 isListening
                   ? 'bg-red-600 text-white shadow-sm'
                   : 'bg-blue-600 text-white'
@@ -881,33 +885,34 @@ export default function App() {
               <span>{isListening ? '停止收音計數' : '開始聲音數錘'}</span>
             </button>
 
-            <div className="flex-1 min-w-0">
-              <div className="relative h-3.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
-                <div
-                  className={`h-full transition-[width] duration-75 ${
-                    currentPeak > sensitivity ? 'bg-red-500' : 'bg-emerald-400'
-                  }`}
-                  style={{ width: `${Math.min(100, (currentPeak / 10000) * 100)}%` }}
-                />
-                {/* Red threshold marker */}
-                <div
-                  className="absolute top-0 bottom-0 w-0.5 bg-amber-300 z-10"
-                  style={{ left: `${Math.min(100, (sensitivity / 10000) * 100)}%` }}
-                />
-              </div>
-              <div className="flex justify-between text-xs text-slate-300 mt-1 tabular-nums">
-                <span className="truncate">{audioStatusText}</span>
-                <span>峰值 {currentPeak} / 門檻 {sensitivity}</span>
-              </div>
-            </div>
-
             <button
               onClick={() => setAudioExpanded((x) => !x)}
-              className="p-2 rounded-lg bg-slate-800 text-slate-200 border border-slate-700"
+              className="flex items-center gap-1 px-3 py-2.5 rounded-xl bg-slate-800 text-slate-200 border border-slate-700 text-xs font-bold shrink-0"
               aria-label="展開收音設定"
             >
+              <span>收音設定</span>
               {audioExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
             </button>
+          </div>
+
+          <div>
+            <div className="relative h-3 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
+              <div
+                className={`h-full transition-[width] duration-75 ${
+                  currentPeak > sensitivity ? 'bg-red-500' : 'bg-emerald-400'
+                }`}
+                style={{ width: `${Math.min(100, (currentPeak / 10000) * 100)}%` }}
+              />
+              {/* Red threshold marker */}
+              <div
+                className="absolute top-0 bottom-0 w-0.5 bg-amber-300 z-10"
+                style={{ left: `${Math.min(100, (sensitivity / 10000) * 100)}%` }}
+              />
+            </div>
+            <div className="flex justify-between gap-2 text-xs text-slate-300 mt-1.5 tabular-nums">
+              <span className="truncate">{audioStatusText}</span>
+              <span className="shrink-0">峰值 {currentPeak} / 門檻 {sensitivity}</span>
+            </div>
           </div>
 
           {audioExpanded && (
@@ -1294,43 +1299,45 @@ export default function App() {
       </main>
 
       {/* Fixed Bottom Single-Hand Thumb Control Bar */}
-      <footer className="fixed bottom-0 left-0 right-0 z-40 bg-slate-900 border-t-2 border-blue-600 px-3 pt-2.5 pb-safe shadow-2xl">
-        <div className="max-w-2xl mx-auto flex items-center gap-2">
-          <div className="w-22 shrink-0 text-white">
-            <div className="text-xs text-slate-400 font-bold">鎖定深度</div>
-            <div className="text-xl font-extrabold text-amber-400 tabular-nums leading-tight">
+      <footer className="fixed bottom-0 left-0 right-0 z-40 bg-slate-900 border-t-2 border-blue-600 px-2.5 pt-2 pb-safe shadow-2xl">
+        <div className="max-w-2xl mx-auto flex items-center gap-1.5">
+          <div className="w-20 shrink-0 text-white">
+            <div className="text-[11px] text-slate-400 font-bold">鎖定深度</div>
+            <div className="text-lg font-extrabold text-amber-400 tabular-nums leading-tight truncate">
               {armedDepthLabel ? `${armedDepthLabel}m` : '未選'}
             </div>
-            <div className="text-sm font-bold text-emerald-400 tabular-nums">{armedBlows} 錘</div>
+            <div className="text-xs font-bold text-emerald-400 tabular-nums">{armedBlows} 錘</div>
           </div>
 
           <button
             onClick={() => handleThumbDelta(-1)}
-            className="w-14 h-14 rounded-xl bg-red-600 text-white font-extrabold text-lg flex items-center justify-center active:scale-95 shadow-sm"
+            className="w-12 shrink-0 h-14 rounded-xl bg-red-600 text-white font-extrabold text-lg flex items-center justify-center active:scale-95 shadow-sm"
+            aria-label="減1錘"
           >
             <Minus className="w-5 h-5" />
           </button>
 
           <button
             onClick={() => handleThumbDelta(1)}
-            className="flex-1 h-14 rounded-xl bg-emerald-600 text-white font-extrabold text-2xl flex items-center justify-center gap-1 active:scale-95 shadow-md"
+            className="flex-1 min-w-0 h-14 rounded-xl bg-emerald-600 text-white font-extrabold text-2xl flex items-center justify-center gap-1 active:scale-95 shadow-md"
           >
-            <Plus className="w-6 h-6" />
+            <Plus className="w-6 h-6 shrink-0" />
             <span>1</span>
           </button>
 
           <button
             onClick={() => handleThumbDelta(5)}
-            className="w-14 h-14 rounded-xl bg-emerald-700 text-white font-extrabold text-lg flex items-center justify-center active:scale-95 shadow-sm"
+            className="w-12 shrink-0 h-14 rounded-xl bg-emerald-700 text-white font-extrabold text-lg flex items-center justify-center active:scale-95 shadow-sm"
           >
             +5
           </button>
 
           <button
             onClick={handleAdvanceNextRow}
-            className="px-3 h-14 rounded-xl bg-blue-600 text-white font-extrabold text-sm whitespace-nowrap active:scale-95 shadow-sm"
+            className="px-2.5 shrink-0 h-14 rounded-xl bg-blue-600 text-white font-extrabold text-xs flex flex-col items-center justify-center leading-tight whitespace-nowrap active:scale-95 shadow-sm"
           >
-            下一格 +0.5m
+            <span>下一格</span>
+            <span>+0.5m</span>
           </button>
         </div>
       </footer>

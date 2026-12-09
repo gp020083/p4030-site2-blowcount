@@ -541,7 +541,7 @@ export default function App() {
     : 'bg-slate-50 border-slate-300 text-slate-900 focus:border-blue-600';
 
   return (
-    <div className={`min-h-screen pb-32 ${isDark ? 'bg-[#0B1120] text-slate-100' : 'bg-[#F3F5F7] text-slate-900'}`}>
+    <div className={`min-h-screen pb-36 ${isDark ? 'bg-[#0B1120] text-slate-100' : 'bg-[#F3F5F7] text-slate-900'}`}>
       {/* Datalist for 2,171 CMT materials */}
       <datalist id="cmt-materials-list">
         {cmtRef?.materials &&
@@ -570,8 +570,8 @@ export default function App() {
 
           <div className="flex items-center gap-3 text-right">
             <div>
-              <div className={`text-[10px] font-bold ${mutedCls}`}>總樁長 / 已錄深度</div>
-              <div className="text-sm font-extrabold tabular-nums">
+              <div className={`text-xs font-bold ${mutedCls}`}>總樁長 / 已錄深度</div>
+              <div className="text-base font-extrabold tabular-nums">
                 {totalSectionLength.toFixed(2)}m <span className="text-blue-600">/ {stats.maxDepth.toFixed(1)}m</span>
               </div>
             </div>
@@ -665,21 +665,21 @@ export default function App() {
         )}
 
         {/* Reference & Sections Card */}
-        <section className={`rounded-2xl border p-3 ${surfaceCls}`}>
+        <section className={`rounded-2xl border p-3.5 ${surfaceCls}`}>
           <button
             onClick={() => setSectionsExpanded((x) => !x)}
             className="w-full flex items-center justify-between text-left"
           >
             <div>
-              <div className="font-extrabold text-sm flex items-center gap-2">
+              <div className="font-extrabold text-base flex items-center gap-2">
                 <span>{record.block || 'Site 2'} · {record.pileSize}</span>
                 {currentSummary?.zone && (
-                  <span className="px-1.5 py-0.5 rounded bg-blue-600/15 text-blue-700 text-[11px] font-bold">
+                  <span className="px-2 py-0.5 rounded bg-blue-600/15 text-blue-700 text-xs font-bold">
                     {currentSummary.zone}
                   </span>
                 )}
               </div>
-              <div className={`text-xs mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 ${mutedCls}`}>
+              <div className={`text-sm mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 ${mutedCls}`}>
                 <span>GL {record.groundLevel || '-'} mPD</span>
                 <span>COL {record.cutOffLevel || '-'} mPD</span>
                 {currentCmt?.asBuiltPreBoreDepth != null && (
@@ -692,15 +692,15 @@ export default function App() {
                 )}
               </div>
             </div>
-            {sectionsExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+            {sectionsExpanded ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
           </button>
 
           {sectionsExpanded && (
-            <div className="mt-3 pt-3 border-t border-slate-400/25 space-y-3">
+            <div className="mt-3 pt-3 border-t border-slate-400/25 space-y-3.5">
               {/* Jump to continuation depth helper */}
               {(currentArchived || (currentCmt?.currentDrivingDepth ?? 0) > 0) && (
                 <div
-                  className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs ${
+                  className={`flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-sm ${
                     isDark ? 'bg-indigo-950/50 text-indigo-200' : 'bg-indigo-50 text-indigo-900'
                   }`}
                 >
@@ -724,7 +724,7 @@ export default function App() {
                         rowRefs.current[target]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
                       }, 80);
                     }}
-                    className="px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-bold whitespace-nowrap"
+                    className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-sm font-bold whitespace-nowrap"
                   >
                     跳至接續深度
                   </button>
@@ -734,33 +734,33 @@ export default function App() {
               {/* GL / COL / Pile Size / Dates */}
               <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <label className={`block text-[11px] font-bold mb-1 ${mutedCls}`}>Ground Level mPD</label>
+                  <label className={`block text-xs font-bold mb-1 ${mutedCls}`}>Ground Level mPD</label>
                   <input
                     type="text"
                     inputMode="decimal"
                     value={record.groundLevel}
                     onChange={(e) => updateRecord((p) => ({ ...p, groundLevel: e.target.value }))}
                     placeholder="+28.28"
-                    className={`w-full px-2.5 py-1.5 rounded-lg border text-xs font-bold tabular-nums ${inputCls}`}
+                    className={`w-full px-2.5 py-2 rounded-lg border text-sm font-bold tabular-nums ${inputCls}`}
                   />
                 </div>
                 <div>
-                  <label className={`block text-[11px] font-bold mb-1 ${mutedCls}`}>Cut-off Level mPD</label>
+                  <label className={`block text-xs font-bold mb-1 ${mutedCls}`}>Cut-off Level mPD</label>
                   <input
                     type="text"
                     inputMode="decimal"
                     value={record.cutOffLevel}
                     onChange={(e) => updateRecord((p) => ({ ...p, cutOffLevel: e.target.value }))}
                     placeholder="+26.075"
-                    className={`w-full px-2.5 py-1.5 rounded-lg border text-xs font-bold tabular-nums ${inputCls}`}
+                    className={`w-full px-2.5 py-2 rounded-lg border text-sm font-bold tabular-nums ${inputCls}`}
                   />
                 </div>
                 <div>
-                  <label className={`block text-[11px] font-bold mb-1 ${mutedCls}`}>樁身規格</label>
+                  <label className={`block text-xs font-bold mb-1 ${mutedCls}`}>樁身規格</label>
                   <select
                     value={record.pileSize}
                     onChange={(e) => updateRecord((p) => ({ ...p, pileSize: e.target.value }))}
-                    className={`w-full px-2 py-1.5 rounded-lg border text-xs font-bold ${inputCls}`}
+                    className={`w-full px-2 py-2 rounded-lg border text-sm font-bold ${inputCls}`}
                   >
                     <option value="305x305x223kg/m">223 kg/m</option>
                     <option value="305x305x180kg/m">180 kg/m</option>
@@ -769,8 +769,8 @@ export default function App() {
               </div>
 
               {/* 6 Sections */}
-              <div className="space-y-1.5">
-                <div className={`grid grid-cols-12 gap-1.5 text-[11px] font-bold px-1 ${mutedCls}`}>
+              <div className="space-y-2">
+                <div className={`grid grid-cols-12 gap-2 text-xs font-bold px-1 ${mutedCls}`}>
                   <div className="col-span-2">節數</div>
                   <div className="col-span-4">工字 Serial No.</div>
                   <div className="col-span-3">長度 m</div>
@@ -786,11 +786,11 @@ export default function App() {
                       : null;
 
                   return (
-                    <div key={sec.idx} className="grid grid-cols-12 gap-1.5 items-center">
-                      <div className="col-span-2 text-xs font-extrabold">
+                    <div key={sec.idx} className="grid grid-cols-12 gap-2 items-center">
+                      <div className="col-span-2 text-sm font-extrabold">
                         Sec {sec.idx}
                         {hasCmtDiff && (
-                          <span className="block text-[9px] text-amber-600 font-bold">與系統不同</span>
+                          <span className="block text-[10px] text-amber-600 font-bold">與系統不同</span>
                         )}
                       </div>
                       <div className="col-span-4">
@@ -800,7 +800,7 @@ export default function App() {
                           value={sec.serialNo}
                           onChange={(e) => handleSectionChange(sec.idx, 'serialNo', e.target.value)}
                           placeholder="如 B0086"
-                          className={`w-full px-2 py-1.5 rounded-lg border text-xs font-bold uppercase ${inputCls}`}
+                          className={`w-full px-2.5 py-2 rounded-lg border text-sm font-bold uppercase ${inputCls}`}
                         />
                       </div>
                       <div className="col-span-3">
@@ -810,7 +810,7 @@ export default function App() {
                           value={sec.length}
                           onChange={(e) => handleSectionChange(sec.idx, 'length', e.target.value)}
                           placeholder="12.07"
-                          className={`w-full px-2 py-1.5 rounded-lg border text-xs font-bold tabular-nums ${inputCls}`}
+                          className={`w-full px-2.5 py-2 rounded-lg border text-sm font-bold tabular-nums ${inputCls}`}
                         />
                       </div>
                       <div className="col-span-3">
@@ -820,7 +820,7 @@ export default function App() {
                           value={sec.drivenDepth}
                           onChange={(e) => handleSectionChange(sec.idx, 'drivenDepth', e.target.value)}
                           placeholder={mpdPreview ? `${mpdPreview}` : '11.5'}
-                          className={`w-full px-2 py-1.5 rounded-lg border text-xs font-bold tabular-nums ${inputCls}`}
+                          className={`w-full px-2.5 py-2 rounded-lg border text-sm font-bold tabular-nums ${inputCls}`}
                         />
                       </div>
                     </div>
@@ -832,11 +832,11 @@ export default function App() {
         </section>
 
         {/* Audio Auto-Counter Panel (NO Camera Mode) */}
-        <section className={`rounded-2xl border p-3 ${isDark ? 'bg-slate-900 border-slate-700' : 'bg-slate-900 border-slate-800 text-slate-100'}`}>
-          <div className="flex items-center justify-between gap-2">
+        <section className={`rounded-2xl border p-3.5 ${isDark ? 'bg-slate-900 border-slate-700' : 'bg-slate-900 border-slate-800 text-slate-100'}`}>
+          <div className="flex items-center justify-between gap-2.5">
             <button
               onClick={toggleListening}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl font-extrabold text-xs transition-all active:scale-95 ${
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-extrabold text-sm transition-all active:scale-95 ${
                 isListening
                   ? 'bg-red-600 text-white shadow-sm'
                   : 'bg-blue-600 text-white'
@@ -847,7 +847,7 @@ export default function App() {
             </button>
 
             <div className="flex-1 min-w-0">
-              <div className="relative h-3 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
+              <div className="relative h-3.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
                 <div
                   className={`h-full transition-[width] duration-75 ${
                     currentPeak > sensitivity ? 'bg-red-500' : 'bg-emerald-400'
@@ -860,7 +860,7 @@ export default function App() {
                   style={{ left: `${Math.min(100, (sensitivity / 10000) * 100)}%` }}
                 />
               </div>
-              <div className="flex justify-between text-[10px] text-slate-300 mt-1 tabular-nums">
+              <div className="flex justify-between text-xs text-slate-300 mt-1 tabular-nums">
                 <span className="truncate">{audioStatusText}</span>
                 <span>峰值 {currentPeak} / 門檻 {sensitivity}</span>
               </div>
@@ -924,7 +924,7 @@ export default function App() {
         <div className="grid grid-cols-4 gap-2">
           <button
             onClick={() => setVibOpen(true)}
-            className="col-span-2 py-2.5 px-3 rounded-xl bg-indigo-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 active:scale-95"
+            className="col-span-2 py-3 px-3 rounded-xl bg-indigo-700 text-white font-bold text-sm flex items-center justify-center gap-1.5 active:scale-95"
           >
             <Wrench className="w-4 h-4" />
             <span>標記震樁區間</span>
@@ -935,9 +935,9 @@ export default function App() {
               void navigator.clipboard.writeText(txt);
               showToast('已複製 WhatsApp 進度');
             }}
-            className="py-2.5 px-2 rounded-xl bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1 active:scale-95"
+            className="py-3 px-2 rounded-xl bg-emerald-700 text-white font-bold text-sm flex items-center justify-center gap-1 active:scale-95"
           >
-            <Copy className="w-3.5 h-3.5" />
+            <Copy className="w-4 h-4" />
             <span>複製進度</span>
           </button>
           <button
@@ -945,15 +945,15 @@ export default function App() {
               const name = await exportFormH04Pdf(record);
               showToast(`已匯出 ${name}`);
             }}
-            className="py-2.5 px-2 rounded-xl bg-blue-700 text-white font-bold text-xs flex items-center justify-center gap-1 active:scale-95"
+            className="py-3 px-2 rounded-xl bg-blue-700 text-white font-bold text-sm flex items-center justify-center gap-1 active:scale-95"
           >
-            <FileText className="w-3.5 h-3.5" />
+            <FileText className="w-4 h-4" />
             <span>H04 PDF</span>
           </button>
         </div>
 
         {/* Utility Sub-bar */}
-        <div className="flex items-center justify-between px-1 text-xs">
+        <div className="flex items-center justify-between px-1 text-sm">
           <span className={`font-bold ${mutedCls}`}>
             每格 0.5m 錘數記錄 · 共 {stats.totalBlows} 錘
           </span>
@@ -976,14 +976,14 @@ export default function App() {
               }}
               className={`inline-flex items-center gap-1 font-bold ${mutedCls}`}
             >
-              {beepEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+              {beepEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
               <span>{beepEnabled ? '提示音開' : '靜音'}</span>
             </button>
           </div>
         </div>
 
         {/* Mobile 2-line Blow Count Rows */}
-        <div className="space-y-1.5">
+        <div className="space-y-2.5">
           {visibleDepths.map((d) => {
             const row = record.rows[d] || createEmptyRow(d, machines[1] || machines[0] || 'PR06 / HH-05A', '0.5m');
             const isArmed = armedDepth === d;
@@ -996,11 +996,11 @@ export default function App() {
                   rowRefs.current[d] = el;
                 }}
                 onClick={() => setArmedDepth(d)}
-                className={`rounded-xl border px-3 py-2 transition-all ${
+                className={`rounded-2xl border px-3.5 py-3 transition-all ${
                   isArmed
                     ? isDark
-                      ? 'bg-amber-950/40 border-amber-500 ring-1 ring-amber-500'
-                      : 'bg-amber-50 border-amber-500 ring-1 ring-amber-500'
+                      ? 'bg-amber-950/40 border-amber-500 ring-2 ring-amber-500'
+                      : 'bg-amber-50 border-amber-500 ring-2 ring-amber-500'
                     : isVib
                       ? isDark
                         ? 'bg-indigo-950/35 border-indigo-700'
@@ -1008,37 +1008,37 @@ export default function App() {
                       : surfaceCls
                 }`}
               >
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2.5">
                   {/* Depth badge */}
-                  <div className="w-14 shrink-0">
-                    <div className={`text-base font-extrabold tabular-nums ${isArmed ? 'text-red-600' : ''}`}>
+                  <div className="w-16 shrink-0">
+                    <div className={`text-xl font-extrabold tabular-nums leading-tight ${isArmed ? 'text-red-600' : ''}`}>
                       {d}m
                     </div>
-                    <div className={`text-[10px] font-bold ${isArmed ? 'text-amber-600' : mutedCls}`}>
+                    <div className={`text-xs font-bold mt-0.5 ${isArmed ? 'text-amber-600' : mutedCls}`}>
                       {isArmed ? '鎖定中' : isVib ? '震樁' : '打擊'}
                     </div>
                   </div>
 
                   {/* Center controls */}
-                  <div className="flex-1 min-w-0 space-y-1" onClick={(e) => e.stopPropagation()}>
+                  <div className="flex-1 min-w-0 space-y-2" onClick={(e) => e.stopPropagation()}>
                     {isVib ? (
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-indigo-700 truncate">
+                      <div className="flex items-center justify-between gap-2 py-1">
+                        <span className="text-sm font-bold text-indigo-700 truncate">
                           {row.plant} · By Vibratory Hammer
                         </span>
                         <button
                           onClick={() => updateRowField(d, 'mode', 'hammer', false)}
-                          className="text-[11px] font-bold px-2 py-0.5 rounded bg-indigo-600/15 text-indigo-700"
+                          className="text-xs font-bold px-2.5 py-1 rounded-lg bg-indigo-600/15 text-indigo-700 shrink-0"
                         >
                           轉回錘擊
                         </button>
                       </div>
                     ) : (
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-2">
                         <select
                           value={row.plant}
                           onChange={(e) => updateRowField(d, 'plant', e.target.value, true)}
-                          className={`flex-1 min-w-0 px-1.5 py-1 rounded-lg border text-[11px] font-bold ${inputCls}`}
+                          className={`flex-1 min-w-0 px-2 py-2 rounded-xl border text-sm font-bold ${inputCls}`}
                         >
                           {!machines.includes(row.plant) && <option value={row.plant}>{row.plant}</option>}
                           {machines.map((m) => (
@@ -1050,7 +1050,7 @@ export default function App() {
                         <select
                           value={row.drop}
                           onChange={(e) => updateRowField(d, 'drop', e.target.value, true)}
-                          className={`w-16 px-1 py-1 rounded-lg border text-[11px] font-bold tabular-nums ${inputCls}`}
+                          className={`w-[5.25rem] shrink-0 px-2 py-2 rounded-xl border text-sm font-bold tabular-nums ${inputCls}`}
                         >
                           {DROP_HEIGHTS.map((dh) => (
                             <option key={dh} value={dh}>
@@ -1061,28 +1061,28 @@ export default function App() {
                       </div>
                     )}
 
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-2">
                       <input
                         type="date"
                         value={row.date}
                         onChange={(e) => updateRowField(d, 'date', e.target.value)}
-                        className={`flex-1 min-w-0 px-1.5 py-0.5 rounded border text-[10px] font-bold ${inputCls}`}
+                        className={`flex-1 min-w-0 px-2 py-1.5 rounded-lg border text-xs font-bold ${inputCls}`}
                       />
                       {!hideTime && (
                         <input
                           type="time"
                           value={row.time}
                           onChange={(e) => updateRowField(d, 'time', e.target.value)}
-                          className={`w-20 px-1 py-0.5 rounded border text-[10px] font-bold ${inputCls}`}
+                          className={`w-24 shrink-0 px-2 py-1.5 rounded-lg border text-xs font-bold ${inputCls}`}
                         />
                       )}
                     </div>
                   </div>
 
                   {/* Right blow count input */}
-                  <div className="w-18 shrink-0 flex items-center justify-end" onClick={(e) => e.stopPropagation()}>
+                  <div className="w-20 shrink-0 flex items-center justify-end" onClick={(e) => e.stopPropagation()}>
                     {isVib ? (
-                      <span className="px-2 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-extrabold">
+                      <span className="px-3 py-2 rounded-xl bg-indigo-600 text-white text-sm font-extrabold">
                         VIB
                       </span>
                     ) : (
@@ -1095,7 +1095,7 @@ export default function App() {
                           const v = parseInt(e.target.value, 10);
                           adjustRowBlows(d, 0, Number.isFinite(v) ? v : 0);
                         }}
-                        className={`w-16 h-10 text-center rounded-xl border-2 text-lg font-extrabold tabular-nums ${
+                        className={`w-20 h-14 text-center rounded-xl border-2 text-2xl font-extrabold tabular-nums ${
                           isArmed
                             ? 'border-red-500 bg-white text-slate-900'
                             : inputCls
@@ -1219,26 +1219,26 @@ export default function App() {
       </main>
 
       {/* Fixed Bottom Single-Hand Thumb Control Bar */}
-      <footer className="fixed bottom-0 left-0 right-0 z-40 bg-slate-900 border-t-2 border-blue-600 px-3 pt-2 pb-safe shadow-2xl">
+      <footer className="fixed bottom-0 left-0 right-0 z-40 bg-slate-900 border-t-2 border-blue-600 px-3 pt-2.5 pb-safe shadow-2xl">
         <div className="max-w-2xl mx-auto flex items-center gap-2">
-          <div className="w-20 shrink-0 text-white">
-            <div className="text-[10px] text-slate-400 font-bold">鎖定深度</div>
-            <div className="text-lg font-extrabold text-amber-400 tabular-nums leading-tight">
+          <div className="w-22 shrink-0 text-white">
+            <div className="text-xs text-slate-400 font-bold">鎖定深度</div>
+            <div className="text-xl font-extrabold text-amber-400 tabular-nums leading-tight">
               {armedDepth ? `${armedDepth}m` : '未選'}
             </div>
-            <div className="text-xs font-bold text-emerald-400 tabular-nums">{armedBlows} 錘</div>
+            <div className="text-sm font-bold text-emerald-400 tabular-nums">{armedBlows} 錘</div>
           </div>
 
           <button
             onClick={() => handleThumbDelta(-1)}
-            className="w-13 h-13 rounded-xl bg-red-600 text-white font-extrabold text-lg flex items-center justify-center active:scale-95 shadow-sm"
+            className="w-14 h-14 rounded-xl bg-red-600 text-white font-extrabold text-lg flex items-center justify-center active:scale-95 shadow-sm"
           >
             <Minus className="w-5 h-5" />
           </button>
 
           <button
             onClick={() => handleThumbDelta(1)}
-            className="flex-1 h-13 rounded-xl bg-emerald-600 text-white font-extrabold text-xl flex items-center justify-center gap-1 active:scale-95 shadow-md"
+            className="flex-1 h-14 rounded-xl bg-emerald-600 text-white font-extrabold text-2xl flex items-center justify-center gap-1 active:scale-95 shadow-md"
           >
             <Plus className="w-6 h-6" />
             <span>1</span>
@@ -1246,14 +1246,14 @@ export default function App() {
 
           <button
             onClick={() => handleThumbDelta(5)}
-            className="w-14 h-13 rounded-xl bg-emerald-700 text-white font-extrabold text-base flex items-center justify-center active:scale-95 shadow-sm"
+            className="w-14 h-14 rounded-xl bg-emerald-700 text-white font-extrabold text-lg flex items-center justify-center active:scale-95 shadow-sm"
           >
             +5
           </button>
 
           <button
             onClick={handleAdvanceNextRow}
-            className="px-3 h-13 rounded-xl bg-blue-600 text-white font-extrabold text-xs whitespace-nowrap active:scale-95 shadow-sm"
+            className="px-3 h-14 rounded-xl bg-blue-600 text-white font-extrabold text-sm whitespace-nowrap active:scale-95 shadow-sm"
           >
             下一格 +0.5m
           </button>

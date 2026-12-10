@@ -566,6 +566,7 @@ export default function App() {
   const currentCmt = cmtRef?.piles?.[record.pileNo] || null;
   const currentSummary = cmtRef?.pcReference?.summaryByPile?.[record.pileNo] || null;
   const currentArchived = cmtRef?.pcReference?.archivedByPile?.[record.pileNo] || null;
+  const currentDaily = cmtRef?.pcReference?.dailyActivePiles?.[record.pileNo] || null;
 
   const stats = useMemo(() => getRowStats(record), [record]);
   const totalSectionLength = useMemo(
@@ -746,6 +747,12 @@ export default function App() {
                   </span>
                 )}
               </div>
+              {currentDaily && (
+                <div className={`text-xs mt-1 font-semibold ${isDark ? 'text-emerald-300' : 'text-emerald-700'}`}>
+                  Daily 紀錄：機台 {currentDaily.machine || '-'} · {currentDaily.date || '-'} ·{' '}
+                  {currentDaily.fromDepth ?? '-'}-{currentDaily.toDepth ?? '-'}m
+                </div>
+              )}
             </div>
             {sectionsExpanded ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
           </button>

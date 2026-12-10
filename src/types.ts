@@ -91,11 +91,20 @@ export interface ArchivedPileRef {
   fileCount: number;
 }
 
+export interface DailyActivePileRef {
+  date?: string;
+  machine?: string;
+  fromDepth?: string | number;
+  toDepth?: string | number;
+  status?: string;
+}
+
 export interface PcReferenceBundle {
   generatedAt: string;
   summaryFileName: string;
   summaryByPile: Record<string, SummaryPileRef>;
   archivedByPile: Record<string, ArchivedPileRef>;
+  dailyActivePiles?: Record<string, DailyActivePileRef>;
 }
 
 export interface CmtReferenceBundle {

@@ -71,6 +71,7 @@ export default async function handler(req, res) {
         summaryFileName: String(body.summaryFileName || ''),
         summaryByPile: body.summaryByPile && typeof body.summaryByPile === 'object' ? body.summaryByPile : {},
         archivedByPile: body.archivedByPile && typeof body.archivedByPile === 'object' ? body.archivedByPile : {},
+        dailyActivePiles: body.dailyActivePiles && typeof body.dailyActivePiles === 'object' ? body.dailyActivePiles : {},
       };
 
       await writeDriveJson(PC_REF_BLOB, payload);

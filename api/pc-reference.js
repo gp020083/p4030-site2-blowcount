@@ -1,14 +1,11 @@
-import { get, put } from '@vercel/blob';
+import { getBridgeSecret, readDriveJson, writeDriveJson } from './_gdrive.js';
 
 const PC_REF_BLOB = 'blowcount/pc-reference.json';
 const CMT_SNAP_BLOB = 'blowcount/cmt-snapshot.json';
 
-async function readBlobJson(pathname) {
+async function readDriveSafe(pathname) {
   try {
-    const res = await get(pathname, { access: 'private', useCache: false });
-    if (!res || res.statusCode !== 200 || !res.stream) return null;
-    const text = await new Response(res.stream).text();
-    return text ? JSON.parse(text) : null;
+    return await readDriveJson(pathname);
   } catch {
     return null;
   }
@@ -17,26 +14,28 @@ async function readBlobJson(pathname) {
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store, max-age=0');
 
-  const token = process.env.BLOB_READ_WRITE_TOKEN || '';
-  if (!token) {
-    res.status(500).json({ ok: false, error: 'Missing BLOB_READ_WRITE_TOKEN' });
-    return;
-  }
-
   const target = String(req.query?.target || 'pc').toLowerCase();
   const blobPath = target === 'cmt' ? CMT_SNAP_BLOB : PC_REF_BLOB;
 
   try {
     if (req.method === 'GET') {
-      const data = await readBlobJson(blobPath);
-      res.status(200).json({ ok: true, target, data: data || null });
+      const data = await readDriveSafe(blobPath);
+      res.status(200).json({ ok: true, storage: 'gdrive', target, data: data || null });
       return;
     }
 
     if (req.method === 'POST' || req.method === 'PUT') {
-      const auth = String(req.headers?.authorization || '');
-      const expected = `Bearer ${token}`;
-      if (auth !== expected) {
+      const auth = String(req.headers?.authorization || '').trim();
+      const allowedTokens = [
+        getBridgeSecret(),
+        process.env.P4030_SYNC_SECRET,
+        process.env.BLOB_READ_WRITE_TOKEN,
+      ]
+        .map((t) => String(t || '').trim())
+        .filter(Boolean);
+
+      const authorized = allowedTokens.some((tok) => auth === `Bearer ${tok}`);
+      if (!authorized) {
         res.status(401).json({ ok: false, error: 'Unauthorized' });
         return;
       }
@@ -55,15 +54,11 @@ export default async function handler(req, res) {
           materials: body.materials && typeof body.materials === 'object' ? body.materials : {},
         };
 
-        await put(CMT_SNAP_BLOB, JSON.stringify(payload), {
-          access: 'private',
-          contentType: 'application/json',
-          allowOverwrite: true,
-          addRandomSuffix: false,
-        });
+        await writeDriveJson(CMT_SNAP_BLOB, payload);
 
         res.status(200).json({
           ok: true,
+          storage: 'gdrive',
           target: 'cmt',
           pilesCount: Object.keys(payload.piles).length,
           materialsCount: Object.keys(payload.materials).length,
@@ -78,15 +73,11 @@ export default async function handler(req, res) {
         archivedByPile: body.archivedByPile && typeof body.archivedByPile === 'object' ? body.archivedByPile : {},
       };
 
-      await put(PC_REF_BLOB, JSON.stringify(payload), {
-        access: 'private',
-        contentType: 'application/json',
-        allowOverwrite: true,
-        addRandomSuffix: false,
-      });
+      await writeDriveJson(PC_REF_BLOB, payload);
 
       res.status(200).json({
         ok: true,
+        storage: 'gdrive',
         target: 'pc',
         summaryCount: Object.keys(payload.summaryByPile).length,
         archivedCount: Object.keys(payload.archivedByPile).length,

@@ -1,6 +1,7 @@
-import { del, get, put } from '@vercel/blob';
+import { readDriveJson, listDriveJson, writeDriveJson, deleteDriveJson } from './_gdrive.js';
 
 const INDEX_BLOB = 'blowcount/index.json';
+const PILE_LIST_PREFIX = 'blowcount/piles';
 const PILE_BLOB_PREFIX = 'blowcount/piles/';
 
 function sanitizePileNo(raw) {
@@ -15,24 +16,12 @@ function pileBlobPath(pileNo) {
   return `${PILE_BLOB_PREFIX}${pileNo}.json`;
 }
 
-async function readBlobJson(pathname) {
+async function readDriveSafe(pathname) {
   try {
-    const res = await get(pathname, { access: 'private', useCache: false });
-    if (!res || res.statusCode !== 200 || !res.stream) return null;
-    const text = await new Response(res.stream).text();
-    return text ? JSON.parse(text) : null;
+    return await readDriveJson(pathname);
   } catch {
     return null;
   }
-}
-
-async function writeBlobJson(pathname, data) {
-  await put(pathname, JSON.stringify(data), {
-    access: 'private',
-    contentType: 'application/json',
-    allowOverwrite: true,
-    addRandomSuffix: false,
-  });
 }
 
 function summarizeRecord(record) {
@@ -82,11 +71,6 @@ function summarizeRecord(record) {
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store, max-age=0');
 
-  if (!process.env.BLOB_READ_WRITE_TOKEN) {
-    res.status(500).json({ ok: false, error: 'Missing BLOB_READ_WRITE_TOKEN' });
-    return;
-  }
-
   try {
     if (req.method === 'GET') {
       const pileParam = sanitizePileNo(req.query?.pile);
@@ -94,31 +78,33 @@ export default async function handler(req, res) {
       const since = Number(req.query?.since || 0);
 
       if (pileParam) {
-        const record = await readBlobJson(pileBlobPath(pileParam));
-        res.status(200).json({ ok: true, record });
+        const record = await readDriveSafe(pileBlobPath(pileParam));
+        res.status(200).json({ ok: true, storage: 'gdrive', record });
         return;
       }
 
-      const index = (await readBlobJson(INDEX_BLOB)) || {};
       if (!wantAll) {
-        res.status(200).json({ ok: true, index });
+        const index = (await readDriveSafe(INDEX_BLOB)) || {};
+        res.status(200).json({ ok: true, storage: 'gdrive', index });
         return;
       }
 
-      const targetKeys = Object.keys(index).filter((k) => {
-        if (!since) return true;
-        return Number(index[k]?.updatedAt || 0) > since;
-      });
-
+      const [indexRaw, allRecords] = await Promise.all([
+        readDriveSafe(INDEX_BLOB),
+        listDriveJson(PILE_LIST_PREFIX),
+      ]);
+      const index = indexRaw || {};
       const records = {};
-      await Promise.all(
-        targetKeys.map(async (k) => {
-          const rec = await readBlobJson(pileBlobPath(k));
-          if (rec) records[k] = rec;
-        })
-      );
+      for (const [k, rec] of Object.entries(allRecords || {})) {
+        if (!rec) continue;
+        if (since > 0) {
+          const ts = Number(rec?.updatedAt || index[k]?.updatedAt || 0);
+          if (ts <= since) continue;
+        }
+        records[k] = rec;
+      }
 
-      res.status(200).json({ ok: true, index, records });
+      res.status(200).json({ ok: true, storage: 'gdrive', index, records });
       return;
     }
 
@@ -135,19 +121,19 @@ export default async function handler(req, res) {
       }
 
       const cleanRecord = { ...record, pileNo, updatedAt };
-      const existing = await readBlobJson(pileBlobPath(pileNo));
+      const existing = await readDriveSafe(pileBlobPath(pileNo));
       if (!force && existing && typeof existing.updatedAt === 'number' && existing.updatedAt > updatedAt) {
-        res.status(200).json({ ok: true, conflict: true, record: existing });
+        res.status(200).json({ ok: true, storage: 'gdrive', conflict: true, record: existing });
         return;
       }
 
-      await writeBlobJson(pileBlobPath(pileNo), cleanRecord);
+      await writeDriveJson(pileBlobPath(pileNo), cleanRecord);
 
-      const index = (await readBlobJson(INDEX_BLOB)) || {};
+      const index = (await readDriveSafe(INDEX_BLOB)) || {};
       index[pileNo] = summarizeRecord(cleanRecord);
-      await writeBlobJson(INDEX_BLOB, index);
+      await writeDriveJson(INDEX_BLOB, index);
 
-      res.status(200).json({ ok: true, conflict: false, record: cleanRecord, summary: index[pileNo] });
+      res.status(200).json({ ok: true, storage: 'gdrive', conflict: false, record: cleanRecord, summary: index[pileNo] });
       return;
     }
 
@@ -158,16 +144,16 @@ export default async function handler(req, res) {
         return;
       }
       try {
-        await del(pileBlobPath(pileNo));
+        await deleteDriveJson(pileBlobPath(pileNo));
       } catch {
-        // Ignore if blob did not exist
+        // Ignore if file did not exist
       }
-      const index = (await readBlobJson(INDEX_BLOB)) || {};
+      const index = (await readDriveSafe(INDEX_BLOB)) || {};
       if (index[pileNo]) {
         delete index[pileNo];
-        await writeBlobJson(INDEX_BLOB, index);
+        await writeDriveJson(INDEX_BLOB, index);
       }
-      res.status(200).json({ ok: true, deleted: pileNo });
+      res.status(200).json({ ok: true, storage: 'gdrive', deleted: pileNo });
       return;
     }
 

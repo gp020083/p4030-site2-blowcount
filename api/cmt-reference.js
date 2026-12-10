@@ -1,4 +1,4 @@
-import { get } from '@vercel/blob';
+import { readDriveJson } from './_gdrive.js';
 
 const PC_REF_BLOB = 'blowcount/pc-reference.json';
 const CMT_SNAP_BLOB = 'blowcount/cmt-snapshot.json';
@@ -30,13 +30,9 @@ function extractDateStr(val) {
   return `${m[1].padStart(4, '0')}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
 }
 
-async function readBlobJson(pathname) {
-  if (!process.env.BLOB_READ_WRITE_TOKEN) return null;
+async function readDriveSafe(pathname) {
   try {
-    const res = await get(pathname, { access: 'private', useCache: false });
-    if (!res || res.statusCode !== 200 || !res.stream) return null;
-    const txt = await new Response(res.stream).text();
-    return txt ? JSON.parse(txt) : null;
+    return await readDriveJson(pathname);
   } catch {
     return null;
   }
@@ -169,7 +165,7 @@ export default async function handler(req, res) {
     return;
   }
 
-  const pcRefPromise = readBlobJson(PC_REF_BLOB);
+  const pcRefPromise = readDriveSafe(PC_REF_BLOB);
 
   let liveError = '';
   try {
@@ -192,8 +188,8 @@ export default async function handler(req, res) {
     liveError = err instanceof Error ? err.message : 'Live CMT fetch failed';
   }
 
-  // Fallback to PC-synced snapshot in Vercel Blob
-  const [snap, pcRef] = await Promise.all([readBlobJson(CMT_SNAP_BLOB), pcRefPromise]);
+  // Fallback to PC-synced snapshot in Google Drive
+  const [snap, pcRef] = await Promise.all([readDriveSafe(CMT_SNAP_BLOB), pcRefPromise]);
   if (snap && snap.piles && snap.materials) {
     res.status(200).json({
       ok: true,

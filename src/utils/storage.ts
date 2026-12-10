@@ -18,6 +18,8 @@ const KEYS = {
   HIDE_TIME: 's2bc_hide_time_v1',
   BEEP: 's2bc_beep_v1',
   DEVICE_LABEL: 's2bc_device_label_v1',
+  AUDIO_SENS: 's2bc_audio_sens_v1',
+  AUDIO_CD: 's2bc_audio_cd_v1',
 };
 
 export function createEmptySections(): SectionEntry[] {
@@ -250,6 +252,28 @@ export function loadDeviceLabel(): string {
 
 export function saveDeviceLabel(label: string): void {
   localStorage.setItem(KEYS.DEVICE_LABEL, label);
+}
+
+export function loadAudioSensitivity(): number {
+  const n = Number(localStorage.getItem(KEYS.AUDIO_SENS));
+  if (!Number.isFinite(n) || n < 1000) return 1000;
+  return Math.min(10000, Math.round(n));
+}
+
+export function saveAudioSensitivity(val: number): void {
+  const clamped = Math.max(1000, Math.min(10000, Math.round(val)));
+  localStorage.setItem(KEYS.AUDIO_SENS, String(clamped));
+}
+
+export function loadAudioCooldown(): number {
+  const n = Number(localStorage.getItem(KEYS.AUDIO_CD));
+  if (!Number.isFinite(n) || n < 150) return 400;
+  return Math.min(2000, Math.round(n));
+}
+
+export function saveAudioCooldown(val: number): void {
+  const clamped = Math.max(150, Math.min(2000, Math.round(val)));
+  localStorage.setItem(KEYS.AUDIO_CD, String(clamped));
 }
 
 export function getEffectiveDepthText(row: DepthRow | undefined, slotKey: string): string {

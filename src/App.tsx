@@ -38,6 +38,8 @@ import {
   getNowDateAndTime,
   getRowStats,
   loadActivePileNo,
+  loadAudioCooldown,
+  loadAudioSensitivity,
   loadBeep,
   loadCmtCache,
   loadDirtyPiles,
@@ -48,6 +50,8 @@ import {
   markPileDirty,
   removeDirtyPile,
   saveActivePileNo,
+  saveAudioCooldown,
+  saveAudioSensitivity,
   saveBeep,
   saveCmtCache,
   saveHideTime,
@@ -127,8 +131,20 @@ export default function App() {
   const [beepEnabled, setBeepEnabled] = useState<boolean>(loadBeep);
   const [machines, setMachines] = useState<string[]>(loadMachines);
 
-  const [sensitivity, setSensitivity] = useState(2500);
-  const [cooldownMs, setCooldownMs] = useState(400);
+  const [sensitivity, setSensitivity] = useState<number>(loadAudioSensitivity);
+  const [cooldownMs, setCooldownMs] = useState<number>(loadAudioCooldown);
+
+  const updateSensitivity = useCallback((nextVal: number) => {
+    const clamped = Math.max(1000, Math.min(10000, Math.round(nextVal)));
+    setSensitivity(clamped);
+    saveAudioSensitivity(clamped);
+  }, []);
+
+  const updateCooldownMs = useCallback((nextVal: number) => {
+    const clamped = Math.max(150, Math.min(2000, Math.round(nextVal)));
+    setCooldownMs(clamped);
+    saveAudioCooldown(clamped);
+  }, []);
 
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerMode, setPickerMode] = useState<'search' | 'date'>('search');
@@ -916,33 +932,141 @@ export default function App() {
           </div>
 
           {audioExpanded && (
-            <div className="mt-3 pt-3 border-t border-slate-700 space-y-2.5 text-xs">
-              <div className="flex items-center gap-3">
-                <label className="w-24 text-slate-300 font-bold">觸發靈敏度</label>
+            <div className="mt-3 pt-3 border-t border-slate-700 space-y-3 text-xs">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-slate-200 font-bold">觸發靈敏度 起點 1000</label>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={1000}
+                    max={10000}
+                    step={50}
+                    value={sensitivity}
+                    onChange={(e) => {
+                      const v = Number(e.target.value);
+                      if (Number.isFinite(v)) setSensitivity(v);
+                    }}
+                    onBlur={() => updateSensitivity(sensitivity)}
+                    className="w-20 px-2 py-1 rounded-lg bg-slate-800 border border-slate-600 text-white text-right font-extrabold tabular-nums"
+                  />
+                </div>
                 <input
                   type="range"
-                  min={200}
+                  min={1000}
                   max={10000}
                   step={50}
-                  value={sensitivity}
-                  onChange={(e) => setSensitivity(Number(e.target.value))}
-                  className="flex-1 accent-blue-400"
+                  value={Math.max(1000, Math.min(10000, sensitivity))}
+                  onChange={(e) => updateSensitivity(Number(e.target.value))}
+                  className="audio-range"
                 />
-                <span className="w-14 text-right font-bold tabular-nums">{sensitivity}</span>
+                <div className="grid grid-cols-4 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => updateSensitivity(sensitivity - 500)}
+                    className="py-2 rounded-lg bg-slate-800 border border-slate-600 text-slate-200 font-bold active:scale-95"
+                  >
+                    -500
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateSensitivity(sensitivity - 100)}
+                    className="py-2 rounded-lg bg-slate-800 border border-slate-600 text-slate-200 font-bold active:scale-95"
+                  >
+                    -100
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateSensitivity(sensitivity + 100)}
+                    className="py-2 rounded-lg bg-slate-800 border border-slate-600 text-slate-200 font-bold active:scale-95"
+                  >
+                    +100
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateSensitivity(sensitivity + 500)}
+                    className="py-2 rounded-lg bg-slate-800 border border-slate-600 text-slate-200 font-bold active:scale-95"
+                  >
+                    +500
+                  </button>
+                </div>
+                <div className="grid grid-cols-5 gap-1.5">
+                  {[1000, 1500, 2500, 4000, 6000].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => updateSensitivity(preset)}
+                      className={`py-1.5 rounded-lg font-bold tabular-nums border ${
+                        sensitivity === preset
+                          ? 'bg-blue-600 border-blue-400 text-white'
+                          : 'bg-slate-800/80 border-slate-700 text-slate-300'
+                      }`}
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
               </div>
-              <div className="flex items-center gap-3">
-                <label className="w-24 text-slate-300 font-bold">冷卻間隔 ms</label>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-slate-200 font-bold">冷卻間隔 ms</label>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={150}
+                    max={2000}
+                    step={50}
+                    value={cooldownMs}
+                    onChange={(e) => {
+                      const v = Number(e.target.value);
+                      if (Number.isFinite(v)) setCooldownMs(v);
+                    }}
+                    onBlur={() => updateCooldownMs(cooldownMs)}
+                    className="w-20 px-2 py-1 rounded-lg bg-slate-800 border border-slate-600 text-white text-right font-extrabold tabular-nums"
+                  />
+                </div>
                 <input
                   type="range"
                   min={150}
                   max={2000}
                   step={50}
-                  value={cooldownMs}
-                  onChange={(e) => setCooldownMs(Number(e.target.value))}
-                  className="flex-1 accent-blue-400"
+                  value={Math.max(150, Math.min(2000, cooldownMs))}
+                  onChange={(e) => updateCooldownMs(Number(e.target.value))}
+                  className="audio-range"
                 />
-                <span className="w-14 text-right font-bold tabular-nums">{cooldownMs}</span>
+                <div className="grid grid-cols-4 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => updateCooldownMs(cooldownMs - 100)}
+                    className="py-2 rounded-lg bg-slate-800 border border-slate-600 text-slate-200 font-bold active:scale-95"
+                  >
+                    -100
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateCooldownMs(cooldownMs - 50)}
+                    className="py-2 rounded-lg bg-slate-800 border border-slate-600 text-slate-200 font-bold active:scale-95"
+                  >
+                    -50
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateCooldownMs(cooldownMs + 50)}
+                    className="py-2 rounded-lg bg-slate-800 border border-slate-600 text-slate-200 font-bold active:scale-95"
+                  >
+                    +50
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateCooldownMs(cooldownMs + 100)}
+                    className="py-2 rounded-lg bg-slate-800 border border-slate-600 text-slate-200 font-bold active:scale-95"
+                  >
+                    +100
+                  </button>
+                </div>
               </div>
+
               <div className="flex items-center justify-between pt-1">
                 <span className="text-[11px] text-slate-400">
                   螢幕防休眠：{wakeLockActive ? '已啟用' : '待機'}
